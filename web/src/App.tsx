@@ -17,7 +17,7 @@ const pageFromHash = () => {
 }
 const card = 'rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800'
 const input = 'w-full rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-slate-600 dark:bg-slate-900'
-const btn = 'rounded-md bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500'
+const btn = 'rounded-md bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500'
 
 function Login() {
   const [email, setEmail] = useState('')
@@ -56,6 +56,7 @@ function Overview() {
   const [integ, setInteg] = useState<{ name: string; status: string }[] | null>(null)
   const [dbErr, setDbErr] = useState('')
   const [fnErr, setFnErr] = useState('')
+  const [n8n, setN8n] = useState('')
   useEffect(() => {
     supabase.from('agents').select('*', { count: 'exact', head: true }).then(r => {
       setAgents(r.count)
@@ -80,25 +81,115 @@ function Overview() {
         <ul className="divide-y divide-slate-200 dark:divide-slate-700">
           {integ?.map(i => <li key={i.name} className="flex justify-between py-2 text-sm"><span>{i.name}</span><span>{i.status}</span></li>)}
         </ul>
+        <button className="mt-3 rounded-md border px-3 py-1 text-sm dark:border-slate-600" onClick={async () => {
+          setN8n('Mengirim…')
+          const r = await callApi({ action: 'n8n' })
+          setN8n(r.ok ? (r.data?.ok ? 'n8n menerima tes.' : `n8n membalas dengan kode ${r.data?.status}.`) : r.msg ?? 'Gagal.')
+        }}>Kirim tes ke n8n</button>
+        {n8n && <p className="mt-2 text-sm">{n8n}</p>}
       </section>
     </div>
   )
 }
 
+type AgentRow = { id: string; code: string; name: string; role: string; status: string }
+type TaskRow = { id: string; agent_id: string; title: string; status: string }
+type LogRow = { id: string; level: string; message: string; created_at: string }
+
+async function callApi(body: object): Promise<{ ok: boolean; data?: any; msg?: string }> {
+  const { data, error } = await supabase.functions.invoke('agent-api', { body })
+  if (!error) return { ok: true, data }
+  let msg = 'Edge Function “agent-api” belum dipasang atau tidak bisa dihubungi.'
+  try { const j = await (error as any).context.json(); if (j?.error) msg = j.error } catch { /* pakai pesan bawaan */ }
+  return { ok: false, msg }
+}
+
 function Agents() {
-  const [rows, setRows] = useState<{ id: string; name: string; role: string; status: string }[]>([])
-  useEffect(() => { supabase.from('agents').select('id,name,role,status').order('created_at').then(r => setRows(r.data ?? [])) }, [])
-  if (!rows.length) return <p className={card}>Belum ada agent. Pastikan migrasi SQL sudah dijalankan, lalu daftar akun baru.</p>
+  const [agents, setAgents] = useState<AgentRow[]>([])
+  const [tasks, setTasks] = useState<TaskRow[]>([])
+  const [logs, setLogs] = useState<LogRow[]>([])
+  const [goal, setGoal] = useState('')
+  const [sel, setSel] = useState('')
+  const [instr, setInstr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  async function load() {
+    const [a, t, l] = await Promise.all([
+      supabase.from('agents').select('id,code,name,role,status').order('created_at'),
+      supabase.from('agent_tasks').select('id,agent_id,title,status').order('created_at', { ascending: false }).limit(20),
+      supabase.from('agent_logs').select('id,level,message,created_at').order('created_at', { ascending: false }).limit(15),
+    ])
+    setAgents(a.data ?? []); setTasks(t.data ?? []); setLogs(l.data ?? [])
+    setSel(cur => cur || a.data?.[0]?.id || '')
+  }
+  useEffect(() => { load() }, [])
+  async function act(body: object, okMsg: string) {
+    setBusy(true); setNote('')
+    const r = await callApi(body)
+    setNote(r.ok ? okMsg : r.msg ?? 'Gagal.')
+    setBusy(false); load()
+  }
+  async function toggle(a: AgentRow) {
+    await supabase.from('agents').update({ status: a.status === 'paused' ? 'idle' : 'paused' }).eq('id', a.id)
+    load()
+  }
+  const nameOf = (id: string) => agents.find(a => a.id === id)?.name ?? '—'
+  if (!agents.length) return <p className={card}>Belum ada agent. Pastikan SQL Fase 1 sudah dijalankan, lalu daftar akun baru.</p>
+  const muted = 'text-sm text-slate-600 dark:text-slate-400'
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {rows.map(a => (
-        <li key={a.id} className={card}>
-          <p className="font-bold">{a.name}</p>
-          <p className="text-sm text-slate-600 dark:text-slate-400">{a.role}</p>
-          <p className="mt-2 text-xs">Status: {a.status}</p>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-4">
+      {note && <p className="text-sm text-amber-700 dark:text-amber-400">{note}</p>}
+      <section className={card}>
+        <h2 className="mb-1 font-bold">Master Agent: buat rencana</h2>
+        <p className={muted + ' mb-2'}>Hasilnya hanya tugas berstatus “pending”. Tidak ada yang berjalan sebelum Anda menekan Jalankan.</p>
+        <textarea className={input} rows={2} maxLength={1000} placeholder="Contoh: cari ide konten untuk produk botol minum" value={goal} onChange={e => setGoal(e.target.value)} />
+        <button className={btn + ' mt-2'} disabled={busy || goal.trim().length < 5} onClick={() => act({ action: 'plan', goal }, 'Rencana dibuat. Lihat daftar tugas.')}>Buat rencana</button>
+      </section>
+      <section className={card}>
+        <h2 className="mb-2 font-bold">Tugas menunggu persetujuan Anda</h2>
+        {!tasks.length && <p className={muted}>Belum ada tugas.</p>}
+        <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+          {tasks.map(t => (
+            <li key={t.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span><b>{nameOf(t.agent_id)}</b>: {t.title} <i className="text-slate-500">({t.status})</i></span>
+              {t.status === 'pending' && <button className={btn} disabled={busy} onClick={() => act({ action: 'run', agent_id: t.agent_id, instruction: t.title, task_id: t.id }, 'Tugas selesai. Lihat log.')}>Jalankan</button>}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className={card}>
+        <h2 className="mb-2 font-bold">Kirim instruksi ke satu agent</h2>
+        <select className={input + ' mb-2'} value={sel} onChange={e => setSel(e.target.value)}>
+          {agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        <textarea className={input} rows={2} maxLength={2000} placeholder="Tulis instruksi…" value={instr} onChange={e => setInstr(e.target.value)} />
+        <button className={btn + ' mt-2'} disabled={busy || instr.trim().length < 2} onClick={() => act({ action: 'run', agent_id: sel, instruction: instr }, 'Selesai. Lihat log.')}>Kirim</button>
+      </section>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {agents.map(a => (
+          <li key={a.id} className={card}>
+            <p className="font-bold">{a.name}</p>
+            <p className={muted}>{a.role}</p>
+            <div className="mt-2 flex items-center justify-between text-xs">
+              <span>Status: {a.status}</span>
+              <button className="rounded-md border px-2 py-1 dark:border-slate-600" onClick={() => toggle(a)}>{a.status === 'paused' ? 'Aktifkan' : 'Jeda'}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <section className={card}>
+        <h2 className="mb-2 font-bold">Log aktivitas</h2>
+        {!logs.length && <p className={muted}>Belum ada aktivitas.</p>}
+        <ul className="space-y-3">
+          {logs.map(l => (
+            <li key={l.id}>
+              <p className="text-xs text-slate-500">{l.level} · {new Date(l.created_at).toLocaleString('id-ID')}</p>
+              <pre className="whitespace-pre-wrap font-sans text-sm">{l.message.slice(0, 1200)}</pre>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
   )
 }
 

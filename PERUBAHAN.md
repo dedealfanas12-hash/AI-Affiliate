@@ -27,3 +27,10 @@
 
 ## Belum diuji
 Kode ditulis tanpa internet. Paket belum dipasang, workflow belum dijalankan, dan Edge Function belum dipasang.
+
+## Fase 2 (AI Core)
+- Baru: `supabase/functions/agent-api/index.ts` dengan aksi `plan` (Master Agent membuat tugas), `run` (agent menjawab lewat Gemini), dan `n8n` (tes webhook). Tanpa service_role, dengan batas anggaran dan validasi input.
+- `web/src/App.tsx`: AI Agent Center kini punya perencanaan Master Agent, tugas dengan persetujuan manual, instruksi ke agent, jeda/aktifkan agent, dan log aktivitas. Overview punya tombol tes n8n.
+- `README.md`: bagian Fase 2.
+- Database: tidak ada perubahan.
+- Belum diuji: Gemini, n8n, dan Edge Function belum pernah dijalankan.

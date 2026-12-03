@@ -66,6 +66,20 @@ Kunci integrasi (Gemini dan lainnya, mulai Fase 2) disimpan di *Edge Functions* 
 ## Langkah 8 — Periksa
 Buka alamat website, daftar, lalu masuk. Overview seharusnya menunjukkan **Agent terdaftar: 14**. AI Agent Center menampilkan 14 kartu. Jika Langkah 7 dikerjakan, 6 integrasi berstatus `NOT CONNECTED`.
 
+## Fase 2 — AI Core (Gemini, Master Agent, n8n)
+Fase 2 tidak memakai tabel baru dan tidak perlu menjalankan SQL lagi.
+1. **Ambil kunci Gemini (gratis)** di aistudio.google.com (*Get API key*). Jangan menempelkannya di kode, GitHub, atau chat.
+2. Di Supabase buka *Edge Functions* > *Secrets*, lalu tambahkan `GEMINI_API_KEY`. Tambahan opsional: `GEMINI_MODEL` (nama model; bawaannya `gemini-4-hydrogen`, cek nama terbaru di AI Studio) dan `N8N_WEBHOOK_URL` (alamat webhook n8n, harus diawali https).
+3. Pasang fungsi baru bernama persis `agent-api`: tempel isi `supabase/functions/agent-api/index.ts`, lalu *Deploy* (cara sama seperti Langkah 7).
+4. Unggah perubahan ke GitHub (commit). Website diperbarui otomatis.
+5. Coba: **AI Agent Center** > tulis tujuan di *Master Agent* > *Buat rencana* > tekan *Jalankan* pada tugas > lihat hasilnya di *Log aktivitas*.
+
+Yang perlu diketahui:
+- Master Agent hanya membuat tugas "pending". Tidak ada yang berjalan tanpa Anda menekan *Jalankan*.
+- Biaya Gemini dicatat sebagai Rp0 dengan catatan jumlah token, karena biaya sebenarnya belum dihitung. Batas anggaran tetap diperiksa sebelum setiap pekerjaan.
+- n8n baru bisa dites (tombol di Overview). Workflow n8n sungguhan dibuat di fase berikutnya.
+- Belum diuji: kode ditulis tanpa akses internet.
+
 ## Mencoba di komputer (opsional, Windows 11)
 Pasang Node.js LTS dari nodejs.org. Di PowerShell, dari folder proyek:
 ```
