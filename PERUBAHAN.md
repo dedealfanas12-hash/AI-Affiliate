@@ -34,3 +34,8 @@ Kode ditulis tanpa internet. Paket belum dipasang, workflow belum dijalankan, da
 - `README.md`: bagian Fase 2.
 - Database: tidak ada perubahan.
 - Belum diuji: Gemini, n8n, dan Edge Function belum pernah dijalankan.
+
+## Perbaikan layar kosong
+- `web/src/lib/supabase.ts`: Variables kosong atau salah ketik tidak lagi membuat aplikasi mogok. Aplikasi menampilkan pesan pengaturan.
+- `web/index.html`: bila aplikasi gagal dimuat karena sebab lain, penyebabnya ditampilkan di layar.
+- `web/src/App.tsx`: pesan "Supabase belum diatur" kini menyebut tab Variables dan nama variabel yang benar.

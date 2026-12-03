@@ -206,7 +206,7 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (!configured) return <p className="m-6 max-w-md">Supabase belum diatur. Di komputer sendiri: isi <code>web/.env</code>. Di GitHub Pages: isi Variables repository (lihat README), lalu jalankan ulang workflow.</p>
+  if (!configured) return <p className="m-6 max-w-md">Supabase belum diatur. Di GitHub Pages: buka Settings → Secrets and variables → Actions → tab <b>Variables</b> (bukan Secrets) dan pastikan ada <code>VITE_SUPABASE_URL</code> (diawali https://) serta <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>, namanya persis, lalu jalankan ulang workflow. Di komputer sendiri: isi <code>web/.env</code>.</p>
   if (!session) return <Login />
 
   const current = MENU.find(m => m.id === page)!

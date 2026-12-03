@@ -8,6 +8,13 @@
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
     <div id="root"></div>
+    <script>
+      // Jika aplikasi gagal dimuat, tampilkan penyebabnya (bukan layar kosong).
+      addEventListener('error', function (e) {
+        var r = document.getElementById('root')
+        if (r && !r.children.length) r.innerHTML = '<p style="margin:24px;font-family:sans-serif">Aplikasi gagal dimuat: ' + String(e.message).replace(/</g, '&lt;') + '</p>'
+      })
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
