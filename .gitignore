@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+.env.local
+.env.*.local
+supabase/.temp
+# Folder server lama (Express) sudah tidak dipakai. Jangan sampai ikut terunggah.
+server/

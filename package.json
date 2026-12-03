@@ -1,0 +1,9 @@
+{
+  "name": "autonomous-ai-affiliate-studio",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix web install",
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build"
+  }
+}

@@ -1,0 +1,29 @@
+# Daftar Perubahan (Fase 1 versi GitHub Pages + Supabase)
+
+## Dihapus
+- Folder `server/` (Express) dan seluruh ketergantungan frontend padanya (proxy `/api`).
+
+## Diubah
+- `web/vite.config.ts`: `base` dari `VITE_BASE`; proxy dihapus.
+- `web/src/App.tsx`:
+  - Navigasi memakai hash (`#/agents`), sehingga tidak ada 404 saat refresh. React Router tidak dipakai.
+  - Overview memanggil Edge Function `integrations-status`.
+  - Pesan error database tampil di Overview.
+  - `emailRedirectTo` pada pendaftaran mengikuti alamat website.
+  - Pesan "Supabase belum diatur" diperbarui.
+- `web/src/lib/supabase.ts` dan `web/.env.example`: `VITE_SUPABASE_ANON_KEY` menjadi `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- `package.json` (root), `.gitignore`, dan `README.md`.
+
+- `.gitignore`: ditambah `server/` agar folder server lama tidak pernah ikut ke GitHub. `README.md`: ditambah bagian "cek rahasia" sebelum mengunggah.
+
+## Baru
+- `.github/workflows/deploy.yml`: build dan deploy otomatis ke GitHub Pages.
+- `supabase/functions/integrations-status/index.ts`: pengganti `/api/integrations`. Memeriksa token, tanpa service_role.
+- `PERUBAHAN.md` (file ini).
+
+## Tidak diubah
+- `supabase/migrations/001_foundation.sql` (6 tabel, RLS, pembuat 14 agent). Jangan dijalankan ulang.
+- Login/daftar, dashboard, mode gelap/terang, AI Agent Center.
+
+## Belum diuji
+Kode ditulis tanpa internet. Paket belum dipasang, workflow belum dijalankan, dan Edge Function belum dipasang.

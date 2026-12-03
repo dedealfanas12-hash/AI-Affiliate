@@ -1,0 +1,92 @@
+# Autonomous AI Affiliate Studio — Fase 1 (GitHub Pages + Supabase)
+
+Panduan untuk pemula. Istilah sulit dijelaskan di **Kamus** di bagian bawah.
+
+## Cara kerjanya
+- **GitHub**: tempat menyimpan kode.
+- **GitHub Pages**: menayangkan tampilan (website) secara gratis.
+- **Supabase**: database, login, dan penyimpanan. Proyek Anda sudah ada.
+- **Edge Function**: program kecil di Supabase untuk pekerjaan yang butuh kunci rahasia. Sekarang hanya satu, `integrations-status`.
+
+Tidak ada server lain, dan tidak memakai Vercel, Netlify, atau Railway.
+
+## Yang sudah Anda kerjakan
+Proyek Supabase sudah dibuat dan SQL Fase 1 sudah dijalankan. **Jangan jalankan SQL itu lagi.** File `supabase/migrations/001_foundation.sql` hanya arsip.
+
+## Aturan keamanan (penting)
+- Boleh masuk GitHub dan website: **Project URL** dan **Publishable key**.
+- Tidak boleh masuk GitHub, website, atau chat mana pun: **Secret key / service_role**. Aplikasi ini tidak membutuhkannya.
+- File `.env` jangan diunggah ke GitHub (sudah dicegah oleh `.gitignore`).
+
+## Sebelum mengunggah ke GitHub: cek rahasia
+Jangan pernah menulis kunci asli di file apa pun di folder ini, termasuk file berakhiran `.env.example`. Buka PowerShell di folder proyek lalu jalankan:
+```
+Get-ChildItem -Recurse -Force -File | Where-Object { $_.FullName -notmatch 'node_modules|\\\.git\\' } | Select-String -Pattern 'sb_secre[t]_|eyJ[A-Za-z0-9_-]{15,}' | Select-Object Path, LineNumber
+```
+Jika hasilnya kosong, folder aman diunggah. Jika ada baris yang muncul, hapus kunci di file itu dulu. Perintah ini hanya menampilkan nama file dan nomor baris, bukan isi kuncinya.
+
+## Langkah 1 — Ambil dua nilai dari Supabase
+Buka proyek Supabase, lalu *Project Settings* > *API* (atau *API Keys*). Salin **Project URL** dan **Publishable key**. Kunci lama bernama *anon* juga bisa dipakai di tempat yang sama.
+
+## Langkah 2 — Buat repository GitHub
+1. Di github.com klik *New repository*. Beri nama, misalnya `ai-affiliate-studio`, dan pilih **Public** (akun gratis butuh Public untuk GitHub Pages). Ini aman karena tidak ada rahasia di dalamnya.
+2. Ekstrak ZIP. Di halaman repo klik *uploading an existing file*, lalu seret **isi** folder proyek (`web`, `supabase`, `.github`, `README.md`, dan lainnya), bukan folder pembungkusnya. Klik *Commit changes*.
+3. Pastikan folder `.github` ikut terunggah.
+
+## Langkah 3 — Aktifkan GitHub Pages
+Repo > *Settings* > *Pages* > *Build and deployment* > *Source*: pilih **GitHub Actions**.
+
+## Langkah 4 — Isi Variables
+Repo > *Settings* > *Secrets and variables* > *Actions* > tab **Variables** > *New repository variable*. Buat dua:
+
+| Nama | Isi |
+|---|---|
+| `VITE_SUPABASE_URL` | Project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Publishable key |
+
+Pakai *Variables*, bukan *Secrets*, karena kedua nilai ini memang tampil di website.
+
+## Langkah 5 — Tayangkan
+Buka tab *Actions* > **Deploy ke GitHub Pages** > *Run workflow*. Tunggu tanda centang hijau (2–3 menit). Alamat website: `https://NAMA-GITHUB-ANDA.github.io/NAMA-REPO/`.
+
+## Langkah 6 — Beri tahu Supabase alamat websitenya
+Di Supabase buka *Authentication* > *URL Configuration*.
+- **Site URL**: alamat dari Langkah 5.
+- **Redirect URLs**: tambahkan alamat itu dengan `/**` di belakangnya. Jika ingin mencoba di komputer, tambahkan juga `http://localhost:5173/**`.
+- Untuk percobaan, Anda boleh mematikan *Confirm email* (*Authentication* > *Sign In / Providers* > *Email*).
+
+## Langkah 7 — (Opsional) Pasang Edge Function
+Tanpa langkah ini aplikasi tetap jalan. Hanya kotak "Status integrasi" di Overview yang menampilkan pesan. Nama menu Supabase bisa sedikit berbeda.
+1. Di Supabase buka *Edge Functions* > *Deploy a new function* (lewat Editor).
+2. Beri nama persis `integrations-status`.
+3. Hapus isi contoh, tempel seluruh isi `supabase/functions/integrations-status/index.ts`, lalu klik *Deploy*.
+
+Kunci integrasi (Gemini dan lainnya, mulai Fase 2) disimpan di *Edge Functions* > *Secrets*, bukan di kode.
+
+## Langkah 8 — Periksa
+Buka alamat website, daftar, lalu masuk. Overview seharusnya menunjukkan **Agent terdaftar: 14**. AI Agent Center menampilkan 14 kartu. Jika Langkah 7 dikerjakan, 6 integrasi berstatus `NOT CONNECTED`.
+
+## Mencoba di komputer (opsional, Windows 11)
+Pasang Node.js LTS dari nodejs.org. Di PowerShell, dari folder proyek:
+```
+copy web\.env.example web\.env
+notepad web\.env
+npm run install:all
+npm run dev
+```
+Isi dua nilai di `web\.env`, simpan, lalu buka http://localhost:5173.
+
+## Jika ada masalah
+- **Halaman putih di GitHub Pages**: pastikan *Source* = GitHub Actions dan workflow berwarna hijau.
+- **Tulisan "Supabase belum diatur"**: Variables di Langkah 4 belum diisi atau salah ketik. Perbaiki, lalu jalankan ulang workflow.
+- **Workflow merah**: buka log-nya, lalu salin pesan merahnya ke Claude.
+- **Tautan konfirmasi email membuka alamat salah**: periksa Langkah 6.
+- **Overview menampilkan "–"**: SQL Fase 1 belum jalan di proyek ini.
+- **PowerShell memblokir skrip**: jalankan `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, atau pakai `cmd`.
+
+## Kamus
+- **Repository (repo)**: folder proyek di GitHub.
+- **Workflow / GitHub Actions**: robot GitHub yang membangun dan menayangkan website otomatis.
+- **Variables**: pengaturan repo yang tidak rahasia.
+- **Edge Function**: program kecil yang berjalan di Supabase.
+- **Publishable key**: kunci publik, aman tampil di website. **Secret key / service_role**: kunci rahasia, jangan dibagikan.
