@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "outDir": ".test-out", "rootDir": "src/lib", "module": "NodeNext", "moduleResolution": "NodeNext",
+    "target": "ES2022", "strict": true, "skipLibCheck": true, "types": ["node"]
+  },
+  "files": ["src/lib/logic.test.ts"]
+}

@@ -6,3 +6,4 @@ dist
 supabase/.temp
 # Folder server lama (Express) sudah tidak dipakai. Jangan sampai ikut terunggah.
 server/
+.test-out

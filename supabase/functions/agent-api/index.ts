@@ -55,6 +55,22 @@ const usage = (db: Db, uid: string, g: { tin: number; tout: number }) =>
   db.from('api_usage').insert({ owner_id: uid, service: 'gemini', cost_idr: 0, note: `model ${model()}; token masuk ${g.tin}, keluar ${g.tout}; biaya belum dihitung` })
 const RULES = 'Jawab dalam Bahasa Indonesia. Jangan mengarang data produk, harga, komisi, penjualan, atau klaim; jika datanya tidak ada, katakan belum tersedia. Anda hanya memberi analisis atau saran teks: tidak melakukan transaksi, pembelian, iklan berbayar, atau publikasi.'
 
+const FACTS_RULE = 'Gunakan HANYA data produk yang diberikan. Jangan mengarang fitur, spesifikasi, bahan, hasil penggunaan, testimoni, diskon, atau klaim kesehatan. Jika informasi kurang, buat isi yang tidak bergantung pada klaim itu.'
+// deno-lint-ignore no-explicit-any
+function parseJson(t: string): any {
+  try { return JSON.parse(t.replace(/```json|```/g, '').trim()) } catch { throw new HttpError(502, 'Jawaban Gemini bukan JSON yang valid. Coba lagi.') }
+}
+const str = (v: unknown, min: number, max: number) => { const s = String(v ?? '').trim(); return s.length >= min && s.length <= max ? s : null }
+async function productFacts(db: Db, id: string) {
+  const { data: p } = await db.from('products').select('id,title,marketplace,category,price_idr').eq('id', id).maybeSingle()
+  if (!p) throw new HttpError(404, 'Produk tidak ditemukan.')
+  return { id: p.id as string, facts: { judul: p.title, marketplace: p.marketplace, kategori: p.category, harga_rp: p.price_idr } }
+}
+async function logBy(db: Db, uid: string, code: string, message: string) {
+  const { data: a } = await db.from('agents').select('id').eq('code', code).maybeSingle()
+  if (a) await log(db, uid, a.id, 'info', message)
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
@@ -138,6 +154,57 @@ Deno.serve(async (req) => {
       const { error } = await db.from('agent_tasks').insert(rows)
       if (error) throw new HttpError(500, 'Gagal menyimpan tugas.')
       await log(db, uid, master.id, 'info', `Rencana untuk: ${goal}\n${rows.length} tugas dibuat, menunggu persetujuan pemilik.`)
+      await usage(db, uid, g)
+      return json({ created: rows.length })
+    }
+    if (body.action === 'concepts' || body.action === 'script') {
+      needKey()
+      if (await overBudget(db, uid)) throw new HttpError(402, 'Anggaran bulanan habis. Pekerjaan dihentikan.')
+      if (body.action === 'concepts') {
+        if (!UUID.test(String(body.product_id))) throw new HttpError(400, 'product_id tidak valid.')
+        const count = Math.min(5, Math.max(3, Math.round(Number(body.count)) || 3))
+        const p = await productFacts(db, String(body.product_id))
+        const hint = String(body.style_hint ?? '').slice(0, 100)
+        const g = await gemini(
+          `Anda Creative Director untuk affiliate marketing di Indonesia. ${FACTS_RULE} ${RULES}`,
+          `Data produk (hanya ini yang diketahui): ${JSON.stringify(p.facts)}\nSaran gaya untuk kategori ini: ${hint}\nBuat ${count} konsep video pendek yang BERBEDA. Balas HANYA JSON: {"concepts":[{"style":"...","hook":"kalimat pembuka 1-2 detik","storyline":"alur singkat","format":"9:16","duration_sec":20}]}`,
+          true,
+        )
+        // deno-lint-ignore no-explicit-any
+        const rows = (parseJson(g.text)?.concepts ?? []).slice(0, 5).flatMap((c: any) => {
+          const style = str(c?.style, 2, 100), hook = str(c?.hook, 3, 300), storyline = str(c?.storyline, 10, 1200)
+          if (!style || !hook || !storyline) return []
+          const format = ['9:16', '1:1', '16:9'].includes(c?.format) ? c.format : '9:16'
+          const d = Math.round(Number(c?.duration_sec))
+          return [{ owner_id: uid, product_id: p.id, style, hook, storyline, format, duration_sec: d >= 8 && d <= 90 ? d : 20, status: 'draft' }]
+        })
+        if (!rows.length) throw new HttpError(502, 'Tidak ada konsep yang valid. Coba lagi.')
+        const { error } = await db.from('video_concepts').insert(rows)
+        if (error) throw new HttpError(500, 'Gagal menyimpan konsep.')
+        await logBy(db, uid, 'creative', `${rows.length} konsep dibuat untuk "${p.facts.judul}", menunggu persetujuan pemilik.`)
+        await usage(db, uid, g)
+        return json({ created: rows.length })
+      }
+      if (!UUID.test(String(body.concept_id))) throw new HttpError(400, 'concept_id tidak valid.')
+      const { data: c } = await db.from('video_concepts').select('id,product_id,style,hook,storyline,duration_sec,status').eq('id', body.concept_id).maybeSingle()
+      if (!c) throw new HttpError(404, 'Konsep tidak ditemukan.')
+      if (c.status !== 'approved') throw new HttpError(409, 'Setujui konsep dulu sebelum membuat naskah.')
+      const p = await productFacts(db, c.product_id)
+      const g = await gemini(
+        `Anda Scriptwriter video pendek affiliate untuk konsumen Indonesia: bahasa santai, jelas, tidak berlebihan. ${FACTS_RULE} ${RULES}`,
+        `Produk: ${JSON.stringify(p.facts)}\nKonsep: ${JSON.stringify({ gaya: c.style, hook: c.hook, alur: c.storyline, durasi_detik: c.duration_sec })}\nTulis 2 varian naskah (A dan B) untuk uji A/B. Voice-over maksimal ${Math.round(c.duration_sec * 2.5)} kata. CTA singkat tanpa janji hasil. Balas HANYA JSON: {"variants":[{"variant":"A","voiceover":"...","cta":"..."},{"variant":"B","voiceover":"...","cta":"..."}]}`,
+        true,
+      )
+      // deno-lint-ignore no-explicit-any
+      const rows = (parseJson(g.text)?.variants ?? []).slice(0, 2).flatMap((v: any) => {
+        const variant = v?.variant === 'A' || v?.variant === 'B' ? v.variant : null
+        const voiceover = str(v?.voiceover, 10, 1500), cta = str(v?.cta, 2, 200)
+        return variant && voiceover && cta ? [{ owner_id: uid, concept_id: c.id, variant, voiceover, cta, status: 'draft' }] : []
+      })
+      if (!rows.length) throw new HttpError(502, 'Tidak ada naskah yang valid. Coba lagi.')
+      const { error } = await db.from('scripts').insert(rows)
+      if (error) throw new HttpError(500, 'Gagal menyimpan naskah.')
+      await logBy(db, uid, 'scriptwriter', `${rows.length} varian naskah dibuat untuk konsep "${c.style}".`)
       await usage(db, uid, g)
       return json({ created: rows.length })
     }

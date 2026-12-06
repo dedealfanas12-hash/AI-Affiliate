@@ -80,6 +80,27 @@ Yang perlu diketahui:
 - n8n baru bisa dites (tombol di Overview). Workflow n8n sungguhan dibuat di fase berikutnya.
 - Belum diuji: kode ditulis tanpa akses internet.
 
+## Fase 3 — Product Intelligence
+1. **Jalankan SQL baru sekali.** Di Supabase buka *SQL Editor* > *New query*, tempel isi `supabase/migrations/002_product_intelligence.sql`, lalu *Run*. File ini hanya membuat tabel `products`. Tabel Fase 1 tidak disentuh, dan aman bila dijalankan dua kali.
+2. Unggah perubahan ke GitHub (commit). Website diperbarui otomatis.
+3. **Product Hunter**: tambah produk lewat formulir (judul wajib, sisanya opsional) atau impor CSV. Kolom kosong dicatat "tidak tersedia", tidak pernah ditebak. Tandai data sebagai *aktual* (disalin dari halaman atau dashboard resmi) atau *estimasi*.
+4. **Product Intelligence**: peringkat skor 0–100 beserta alasan dan tingkat keyakinan, plus perkiraan produk yang sama di marketplace berbeda.
+5. **Marketplace**: semua konektor berstatus NOT CONNECTED. Belum ada API resmi yang dipasang atau diuji, dan scraping tidak dipakai.
+
+Aturan CSV: baris pertama berisi nama kolom (`marketplace` dan `title` wajib). Nilai marketplace: `tiktok_shop`, `shopee`, `tokopedia`, `lainnya`. Angka ditulis polos (`150000`, `4.8`), tidak boleh memakai titik ribuan.
+
+Rumus skor: komisi 30 poin, jumlah terjual 25, rating 20, ulasan 15, harga 10. Hanya kolom yang terisi yang dihitung.
+
+Pengujian (opsional, butuh Node.js): di folder `web` jalankan `npm install` lalu `npm test`.
+
+## Fase 4 — Creative Studio
+1. **Jalankan SQL baru sekali.** Di Supabase buka *SQL Editor* > *New query*. Buka `supabase/migrations/003_creative_studio.sql` dengan Notepad, tekan Ctrl+A lalu Ctrl+C, dan tempel **isinya** (bukan nama file) di editor, lalu *Run*. Hanya membuat tabel `video_concepts` dan `scripts`, aman dijalankan ulang.
+2. **Pasang ulang fungsi `agent-api`.** Fungsi ini bertambah dua aksi. Di Supabase buka *Edge Functions* > `agent-api`, ganti seluruh isinya dengan isi terbaru `supabase/functions/agent-api/index.ts`, lalu *Deploy*. `GEMINI_API_KEY` di Secrets (Fase 2) wajib sudah terisi.
+3. Unggah perubahan ke GitHub (commit).
+4. **Creative Studio**: pilih produk > *Buat konsep* (3–5 konsep) > **Setujui** atau **Tolak** tiap konsep > pada konsep yang disetujui, *Tulis naskah A/B*.
+
+Aturan: konsep dan naskah hanya memakai data produk yang Anda masukkan. AI dilarang mengarang fitur, spesifikasi, atau hasil penggunaan. Naskah baru bisa dibuat setelah konsep Anda setujui. Frasa berisiko (misalnya "terbaik", "dijamin", klaim kesehatan) diberi peringatan "Periksa sebelum dipakai". Ini hanya penanda, Anda tetap harus memeriksa naskahnya.
+
 ## Mencoba di komputer (opsional, Windows 11)
 Pasang Node.js LTS dari nodejs.org. Di PowerShell, dari folder proyek:
 ```

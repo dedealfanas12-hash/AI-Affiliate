@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, configured } from './lib/supabase'
+import { ProductHunter, ProductIntel, Marketplace } from './pages/Products'
+import { CreativeStudio } from './pages/Creative'
+import { callApi } from './lib/api'
 
 const MENU = [
   { id: 'overview', label: 'Overview', phase: 1 }, { id: 'agents', label: 'AI Agent Center', phase: 1 },
@@ -95,14 +98,6 @@ function Overview() {
 type AgentRow = { id: string; code: string; name: string; role: string; status: string }
 type TaskRow = { id: string; agent_id: string; title: string; status: string }
 type LogRow = { id: string; level: string; message: string; created_at: string }
-
-async function callApi(body: object): Promise<{ ok: boolean; data?: any; msg?: string }> {
-  const { data, error } = await supabase.functions.invoke('agent-api', { body })
-  if (!error) return { ok: true, data }
-  let msg = 'Edge Function “agent-api” belum dipasang atau tidak bisa dihubungi.'
-  try { const j = await (error as any).context.json(); if (j?.error) msg = j.error } catch { /* pakai pesan bawaan */ }
-  return { ok: false, msg }
-}
 
 function Agents() {
   const [agents, setAgents] = useState<AgentRow[]>([])
@@ -228,6 +223,10 @@ export default function App() {
         <main className="p-4 pb-24 md:pb-6">
           {page === 'overview' ? <Overview />
             : page === 'agents' ? <Agents />
+            : page === 'hunter' ? <ProductHunter />
+            : page === 'intel' ? <ProductIntel />
+            : page === 'market' ? <Marketplace />
+            : page === 'creative' ? <CreativeStudio />
             : <p className={card}>Halaman ini belum dibangun. Dijadwalkan di Fase {current.phase}.</p>}
         </main>
       </div>

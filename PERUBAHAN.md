@@ -39,3 +39,17 @@ Kode ditulis tanpa internet. Paket belum dipasang, workflow belum dijalankan, da
 - `web/src/lib/supabase.ts`: Variables kosong atau salah ketik tidak lagi membuat aplikasi mogok. Aplikasi menampilkan pesan pengaturan.
 - `web/index.html`: bila aplikasi gagal dimuat karena sebab lain, penyebabnya ditampilkan di layar.
 - `web/src/App.tsx`: pesan "Supabase belum diatur" kini menyebut tab Variables dan nama variabel yang benar.
+
+## Fase 3 (Product Intelligence)
+- Baru: `supabase/migrations/002_product_intelligence.sql` (tabel `products` + RLS, aman dijalankan ulang). Tabel Fase 1 tidak berubah.
+- Baru: `web/src/lib/score.ts` (rumus skor dan pencocokan produk mirip), `web/src/lib/csv.ts` (parser dan validasi), `web/src/lib/logic.test.ts` (12 tes).
+- Baru: `web/src/pages/Products.tsx` (Product Hunter, Product Intelligence, Marketplace) dan `web/public/contoh-produk.csv`.
+- Diubah: `App.tsx` (3 halaman baru), `web/package.json` (skrip `test`), `web/tsconfig.json` (tes tidak ikut build), `.gitignore`, `README.md`.
+- Belum ada: Tavily/riset otomatis, riwayat skor tersimpan, konektor API marketplace, analisis kompetitor.
+
+## Fase 4 (Creative Studio)
+- Baru: `supabase/migrations/003_creative_studio.sql` (`video_concepts`, `scripts`, dengan RLS; tabel lama tidak berubah).
+- Diubah: `supabase/functions/agent-api/index.ts` (aksi `concepts` dan `script`; konsep harus disetujui sebelum naskah dibuat). Perlu dipasang ulang di Supabase.
+- Baru: `web/src/pages/Creative.tsx`, `web/src/lib/creative.ts` (saran gaya per kategori, peringatan klaim berisiko), `web/src/lib/api.ts` (callApi dipindah ke sini). Tes bertambah menjadi 14.
+- Diubah: `App.tsx` (halaman Creative Studio), `README.md`.
+- Belum ada: pembuatan video, suara, riset kompetitor, persetujuan naskah (baru konsep).
